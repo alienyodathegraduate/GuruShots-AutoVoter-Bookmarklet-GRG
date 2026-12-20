@@ -4,6 +4,12 @@ A compact, manually operated bookmarklet for one-shot voting on GuruShots.
 
 This is a bookmarklet, not a browser extension. Opening the bookmarklet displays the control panel; voting starts only when you manually press **VOTE**.
 
+## Get the bookmarklet
+
+**[Download GRG AutoVoter Bookmarklet (.txt)](https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG/raw/refs/heads/main/dist/grg-one-click-bookmarklet.txt)**
+
+[Open the bookmarklet file](https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG/blob/main/dist/grg-one-click-bookmarklet.txt) to view and copy the complete code.
+
 ## Features
 
 - Compact control panel with **VOTE** and **BUY ME A COFFEE** actions.
@@ -17,13 +23,12 @@ This is a bookmarklet, not a browser extension. Opening the bookmarklet displays
 
 ## Installation (Chrome)
 
-1. Sign in to GuruShots.
-2. Open the project file `dist/grg-one-click-bookmarklet.txt`.
-3. Copy the complete bookmarklet code, including the `javascript:` prefix.
-4. Open Chrome's bookmark manager at `chrome://bookmarks/`.
-5. Create a bookmark named **GRG AutoVoter**.
-6. Edit the bookmark and paste the copied code into its **URL** field.
-7. Save the bookmark.
+1. Download the bookmarklet using the link above.
+2. Open the downloaded `.txt` file and copy the complete code, including the `javascript:` prefix.
+3. Open Chrome's bookmark manager at `chrome://bookmarks/`.
+4. Create a bookmark named **GRG AutoVoter**.
+5. Edit the bookmark and paste the copied code into its **URL** field.
+6. Save the bookmark.
 
 Do not paste the code into the normal address bar as an installation method. Save it as a bookmark URL.
 
