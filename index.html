@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="Install the GRG AutoVoter bookmarklet for manual, one-shot GuruShots voting.">
+  <title>GRG AutoVoter Bookmarklet</title>
+  <style>
+    :root { color-scheme: dark; --gold:#d6ad45; --bg:#090909; --panel:#151515; --muted:#aaa; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:32px 18px; background:radial-gradient(ellipse at 50% 0%,#28200e 0%,var(--bg) 58%); color:#f5f5f5; font-family:Arial,Helvetica,sans-serif; }
+    main { width:min(760px,100%); }
+    .brand { text-align:center; font-size:14px; font-weight:800; letter-spacing:4px; color:var(--gold); }
+    h1 { margin:14px 0 10px; text-align:center; font-size:clamp(30px,6vw,48px); line-height:1.05; }
+    .intro { max-width:590px; margin:0 auto 28px; color:var(--muted); text-align:center; line-height:1.65; }
+    .card { padding:clamp(22px,5vw,38px); border:1px solid #35302a; border-radius:20px; background:linear-gradient(145deg,#191919,#101010); box-shadow:0 24px 80px #0009; }
+    .install { display:block; width:max-content; max-width:100%; margin:0 auto 14px; padding:17px 25px; border-radius:12px; background:var(--gold); color:#111; font-weight:900; letter-spacing:1px; text-decoration:none; text-align:center; box-shadow:0 5px 0 #8e6e25; }
+    .install:hover { filter:brightness(1.1); transform:translateY(-1px); }
+    .hint { margin:0 auto 25px; text-align:center; color:#c7c7c7; font-size:14px; line-height:1.55; }
+    h2 { margin:26px 0 10px; font-size:18px; color:var(--gold); }
+    ol { padding-left:22px; color:#ddd; line-height:1.75; }
+    li { padding-left:4px; margin:5px 0; }
+    .note { margin-top:22px; padding:14px 16px; border-left:3px solid var(--gold); background:#211d14; color:#ddd; font-size:13px; line-height:1.6; }
+    .links { display:flex; flex-wrap:wrap; justify-content:center; gap:18px; margin-top:22px; font-size:13px; }
+    a { color:var(--gold); }
+    footer { margin-top:24px; color:#777; text-align:center; font-size:12px; line-height:1.6; }
+    @media (max-width:480px) { .install { width:100%; } .card { padding:22px 18px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">GRG PROJECT</div>
+    <h1>GRG AutoVoter</h1>
+    <p class="intro">A compact bookmarklet for manual, one-shot voting on GuruShots. Install it once, then launch it from your browser bookmarks while viewing a GuruShots challenge.</p>
+    <section class="card" aria-labelledby="install-title">
+      <h2 id="install-title" style="margin-top:0;text-align:center">Install the bookmarklet</h2>
+      <a class="install" href="javascript:(()=>{(function () {
+  &quot;use strict&quot;;
+
+  const API_BASE = &quot;https://api.gurushots.com/rest&quot;;
+  const API_HEADERS = {
+    &quot;Accept&quot;: &quot;application/json, text/plain, */*&quot;,
+    &quot;Content-Type&quot;: &quot;application/x-www-form-urlencoded&quot;,
+    &quot;X-API-Version&quot;: &quot;13&quot;,
+    &quot;X-Env&quot;: &quot;WEB&quot;,
+    &quot;X-Requested-With&quot;: &quot;XMLHttpRequest&quot;
+  };
+
+  function isGuruShotsPage() {
+    return /^https:\/\/(www\.)?gurushots\.com$/i.test(location.origin);
+  }
+
+  function readSessionToken() {
+    const cookie = document.cookie
+      .split(&quot;;&quot;)
+      .map(item => item.trim())
+      .find(item => item.startsWith(&quot;gs_t=&quot;));
+
+    if (!cookie) return null;
+
+    try {
+      const value = decodeURIComponent(cookie.slice(5));
+      return value.trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getChallengeSlug() {
+    const match = location.pathname.match(
+      /^\/challenge\/([a-z0-9-]+)(?:\/.*)?$/i
+    );
+
+    if (match) return match[1];
+
+    try {
+      const host = document.querySelector(&quot;ng1-gs-modals&quot;);
+
+      if (!host || !window.angular?.element) return null;
+
+      const controller = window.angular.element(host)
+        .data()?.$gsModalsController;
+
+      if (
+        controller?.isOpen !== true ||
+        controller.modal?.name !== &quot;vote&quot;
+      ) {
+        return null;
+      }
+
+      const challenge = controller.modal?.data?.challenge;
+      const slug = challenge?.url;
+
+      return typeof slug === &quot;string&quot; &amp;&amp;
+        /^[a-z0-9-]+$/i.test(slug)
+        ? slug
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function post(endpoint, token, body) {
+    if (!isGuruShotsPage()) {
+      throw new Error(&quot;Open a GuruShots page first.&quot;);
+    }
+
+    if (typeof token !== &quot;string&quot; || !token.trim()) {
+      throw new Error(&quot;GuruShots session token is unavailable.&quot;);
+    }
+
+    const response = await fetch(`${API_BASE}/${endpoint}`, {
+      method: &quot;POST&quot;,
+      credentials: &quot;omit&quot;,
+      headers: {
+        ...API_HEADERS,
+        &quot;X-TOKEN&quot;: token
+      },
+      body: body instanceof URLSearchParams
+        ? body
+        : new URLSearchParams(body || {})
+    });
+
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(
+        `Invalid API response from ${endpoint} (HTTP ${response.status}).`
+      );
+    }
+
+    if (!response.ok || data.success !== true) {
+      const error = new Error(
+        `GuruShots API rejected ${endpoint} (HTTP ${response.status}).`
+      );
+      error.stage = endpoint;
+      error.httpStatus = response.status;
+      error.errorCode = data.error_code ?? null;
+      throw error;
+    }
+
+    return data;
+  }
+
+  async function getVoteData(options) {
+    const settings = options || {};
+    const token = settings.token || readSessionToken();
+    const slug = settings.slug || getChallengeSlug();
+
+    if (!slug || !/^[a-z0-9-]+$/i.test(slug)) {
+      throw new Error(&quot;Invalid or missing challenge URL.&quot;);
+    }
+
+    const challengeData = await post(
+      &quot;get_challenge&quot;,
+      token,
+      { challenge_url: slug }
+    );
+
+    const challenge = challengeData.challenge;
+
+    if (!challenge || !challenge.id) {
+      throw new Error(&quot;GuruShots did not return a valid challenge.&quot;);
+    }
+
+    const voteData = await post(
+      &quot;get_vote_data&quot;,
+      token,
+      {
+        c_id: String(challenge.id),
+        url: challenge.url || slug
+      }
+    );
+
+    const images = Array.isArray(voteData.images)
+      ? voteData.images
+      : [];
+
+    return {
+      challengeId: Number(challenge.id),
+      challengeTitle: challenge.title ?? null,
+      challengeUrl: challenge.url || slug,
+      challengeStatus: challenge.status ?? null,
+      isJoined: challengeData.member?.is_joined ?? null,
+      submitState: challengeData.member?.submit_state ?? null,
+      votingOpen: voteData.voting?.is_voting_open ?? null,
+      exposure: voteData.voting?.exposure?.exposure_factor ?? null,
+      voteExposureFactor:
+        voteData.voting?.exposure?.vote_exposure_factor ?? null,
+      voteRatio: voteData.voting?.exposure?.vote_ratio ?? null,
+      exposureDetails: voteData.voting?.exposure ?? null,
+      voteLimit: voteData.voting?.vote_limit ?? null,
+      imagesLimit: voteData.voting?.images_limit ?? null,
+      votingPower: voteData.member?.voting_power ?? null,
+      photoRecords: images.map(image => ({
+        token: image.token,
+        width: image.width,
+        height: image.height,
+        adult: image.adult === true
+      }))
+    };
+  }
+
+  function getSafeSummary(data) {
+    return {
+      challengeId: data.challengeId,
+      challengeTitle: data.challengeTitle,
+      challengeStatus: data.challengeStatus,
+      isJoined: data.isJoined,
+      votingOpen: data.votingOpen,
+      exposure: data.exposure,
+      voteRatio: data.voteRatio,
+      voteLimit: data.voteLimit,
+      imagesLimit: data.imagesLimit,
+      imagesCount: data.photoRecords.length,
+      validTokenCount: data.photoRecords.filter(
+        item => typeof item.token === &quot;string&quot; &amp;&amp; item.token.trim()
+      ).length
+    };
+  }
+
+  window.GRGBookmarkletAPI = Object.freeze({
+    readSessionToken,
+    getChallengeSlug,
+    getVoteData,
+    getSafeSummary
+  });
+})();
+;(function () {
+  &quot;use strict&quot;;
+
+  function classifyOrientation(width, height) {
+    if (!Number.isFinite(width) || !Number.isFinite(height) ||
+        width &lt;= 0 || height &lt;= 0) {
+      return &quot;unknown&quot;;
+    }
+
+    if (height > width) return &quot;vertical&quot;;
+    if (width > height) return &quot;horizontal&quot;;
+    return &quot;square&quot;;
+  }
+
+  function shuffle(items, random = Math.random) {
+    const result = [...items];
+
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+
+    return result;
+  }
+
+  function buildVotingQueue(photoRecords, random = Math.random) {
+    if (!Array.isArray(photoRecords)) {
+      throw new Error(&quot;Invalid photo records.&quot;);
+    }
+
+    const seen = new Set();
+    const eligible = [];
+
+    for (const photo of photoRecords) {
+      if (!photo ||
+          typeof photo.token !== &quot;string&quot; ||
+          !photo.token.trim() ||
+          seen.has(photo.token) ||
+          photo.adult === true) {
+        continue;
+      }
+
+      seen.add(photo.token);
+
+      const width = Number(photo.width);
+      const height = Number(photo.height);
+
+      eligible.push({
+        token: photo.token,
+        width,
+        height,
+        orientation: classifyOrientation(width, height),
+        adult: false
+      });
+    }
+
+    return {
+      photos: shuffle(eligible, random),
+      totalReceived: photoRecords.length,
+      eligibleCount: eligible.length
+    };
+  }
+
+  function calculateSelection(voteData, options = {}) {
+    if (!voteData || typeof voteData !== &quot;object&quot;) {
+      throw new Error(&quot;Voting data is missing.&quot;);
+    }
+
+    if (voteData.votingOpen !== true) {
+      throw new Error(&quot;Voting is not open for this challenge.&quot;);
+    }
+
+    if (voteData.isJoined !== true) {
+      throw new Error(&quot;This account has not joined the challenge.&quot;);
+    }
+
+    const challengeId = Number(voteData.challengeId);
+
+    if (!Number.isSafeInteger(challengeId) || challengeId &lt;= 0) {
+      throw new Error(&quot;Invalid challenge ID.&quot;);
+    }
+
+    const exposure = Number(voteData.exposure);
+    const voteRatio = Number(
+      voteData.exposureDetails?.vote_ratio ?? voteData.voteRatio
+    );
+
+    if (!Number.isFinite(exposure) ||
+        !Number.isFinite(voteRatio) ||
+        voteRatio &lt;= 0) {
+      throw new Error(&quot;Invalid exposure data or vote ratio.&quot;);
+    }
+
+    const voteLimit = Number(voteData.voteLimit);
+
+    if (!Number.isSafeInteger(voteLimit) || voteLimit &lt;= 0) {
+      throw new Error(&quot;The API returned an invalid vote limit.&quot;);
+    }
+
+    const caps = [voteLimit, 200];
+    const imagesLimit = Number(voteData.imagesLimit);
+
+    if (Number.isFinite(imagesLimit) &amp;&amp; imagesLimit > 0) {
+      caps.push(Math.floor(imagesLimit));
+    }
+
+    const allowed = Math.min(...caps);
+    const targetExposure = Number(options.targetExposure ?? 100);
+
+    if (!Number.isFinite(targetExposure) || targetExposure &lt;= 0) {
+      throw new Error(&quot;Invalid target exposure.&quot;);
+    }
+
+    const needed = Math.ceil(
+      Math.max(0, targetExposure - exposure) / voteRatio
+    );
+
+    if (needed &lt;= 0) {
+      return {
+        challengeId,
+        exposure,
+        targetExposure,
+        needed: 0,
+        selected: [],
+        tokens: [],
+        voteLimit: allowed,
+        complete: true
+      };
+    }
+
+    const queue = buildVotingQueue(voteData.photoRecords);
+    const selected = queue.photos.slice(0, Math.min(needed, allowed));
+
+    if (selected.length === 0) {
+      throw new Error(&quot;No eligible photos with valid tokens were found.&quot;);
+    }
+
+    return {
+      challengeId,
+      exposure,
+      targetExposure,
+      needed,
+      selected,
+      tokens: selected.map(photo => photo.token),
+      voteLimit: allowed,
+      complete: false,
+      enoughPhotos: selected.length >= needed,
+      estimatedExposure: exposure + selected.length * voteRatio,
+      audit: {
+        received: queue.totalReceived,
+        eligible: queue.eligibleCount,
+        selected: selected.length,
+        vertical: selected.filter(p => p.orientation === &quot;vertical&quot;).length,
+        horizontal: selected.filter(p => p.orientation === &quot;horizontal&quot;).length,
+        square: selected.filter(p => p.orientation === &quot;square&quot;).length,
+        unknown: selected.filter(p => p.orientation === &quot;unknown&quot;).length
+      }
+    };
+  }
+
+  window.GRGBookmarkletVoteEngine = Object.freeze({
+    classifyOrientation,
+    shuffle,
+    buildVotingQueue,
+    calculateSelection
+  });
+})();
+;(function () {
+  &quot;use strict&quot;;
+
+  const API_BASE = &quot;https://api.gurushots.com/rest&quot;;
+
+  const API_HEADERS = {
+    &quot;Accept&quot;: &quot;application/json, text/plain, */*&quot;,
+    &quot;Content-Type&quot;: &quot;application/x-www-form-urlencoded&quot;,
+    &quot;X-API-Version&quot;: &quot;13&quot;,
+    &quot;X-Env&quot;: &quot;WEB&quot;,
+    &quot;X-Requested-With&quot;: &quot;XMLHttpRequest&quot;
+  };
+
+  let submissionInProgress = false;
+
+  async function submitVotes(options) {
+    if (submissionInProgress) {
+      throw new Error(&quot;A vote submission is already in progress.&quot;);
+    }
+
+    const settings = options || {};
+    const token = settings.sessionToken;
+    const challengeId = Number(settings.challengeId);
+    const tokens = settings.tokens;
+
+    if (!/^https:\/\/(www\.)?gurushots\.com$/i.test(location.origin)) {
+      throw new Error(&quot;Open a GuruShots page first.&quot;);
+    }
+
+    if (typeof token !== &quot;string&quot; || !token.trim()) {
+      throw new Error(&quot;GuruShots session token is unavailable.&quot;);
+    }
+
+    if (!Number.isSafeInteger(challengeId) || challengeId &lt;= 0) {
+      throw new Error(&quot;Invalid challenge ID.&quot;);
+    }
+
+    if (!Array.isArray(tokens) || tokens.length === 0 || tokens.length > 200) {
+      throw new Error(&quot;Invalid vote selection.&quot;);
+    }
+
+    const uniqueTokens = new Set();
+
+    for (const item of tokens) {
+      if (typeof item !== &quot;string&quot; || !item.trim() ||
+          uniqueTokens.has(item)) {
+        throw new Error(&quot;Vote selection contains invalid or duplicate tokens.&quot;);
+      }
+      uniqueTokens.add(item);
+    }
+
+    submissionInProgress = true;
+
+    try {
+      const body = new URLSearchParams();
+      body.set(&quot;c_id&quot;, String(challengeId));
+      body.set(&quot;c_token&quot;, &quot;&quot;);
+
+      tokens.forEach((item, index) => {
+        body.set(`tokens[${index}]`, item);
+        body.set(`viewed_tokens[${index}]`, item);
+      });
+
+      let response;
+
+      try {
+        response = await fetch(`${API_BASE}/submit_votes`, {
+          method: &quot;POST&quot;,
+          credentials: &quot;omit&quot;,
+          headers: {
+            ...API_HEADERS,
+            &quot;X-TOKEN&quot;: token
+          },
+          body
+        });
+      } catch {
+        return {
+          ok: false,
+          confirmed: false,
+          uncertain: true,
+          submittedCount: tokens.length,
+          message: &quot;Network result is uncertain. Do not retry automatically.&quot;
+        };
+      }
+
+      let data;
+
+      try {
+        data = await response.json();
+      } catch {
+        return {
+          ok: false,
+          confirmed: false,
+          uncertain: true,
+          httpStatus: response.status,
+          submittedCount: tokens.length,
+          message: &quot;Response could not be verified. Do not retry.&quot;
+        };
+      }
+
+      if (response.ok &amp;&amp; data.success === true) {
+        return {
+          ok: true,
+          confirmed: true,
+          uncertain: false,
+          httpStatus: response.status,
+          submittedCount: tokens.length,
+          message: &quot;GuruShots confirmed the votes.&quot;
+        };
+      }
+
+      return {
+        ok: false,
+        confirmed: false,
+        uncertain: response.ok,
+        httpStatus: response.status,
+        errorCode: data.error_code ?? null,
+        submittedCount: tokens.length,
+        message: &quot;GuruShots did not confirm the votes. No retry will be attempted.&quot;
+      };
+    } finally {
+      submissionInProgress = false;
+    }
+  }
+
+  window.GRGBookmarkletVoteSubmitter = Object.freeze({
+    submitVotes
+  });
+})();
+;(function () {
+  &quot;use strict&quot;;
+
+  let running = false;
+
+  async function voteOnce() {
+    if (running) {
+      throw new Error(&quot;A voting operation is already in progress.&quot;);
+    }
+
+    running = true;
+
+    try {
+      const api = window.GRGBookmarkletAPI;
+      const engine = window.GRGBookmarkletVoteEngine;
+      const submitter = window.GRGBookmarkletVoteSubmitter;
+
+      if (!api || !engine || !submitter) {
+        throw new Error(&quot;A required GRG component is not loaded.&quot;);
+      }
+
+      const sessionToken = api.readSessionToken();
+
+      if (!sessionToken) {
+        throw new Error(&quot;GuruShots session is unavailable. Please sign in.&quot;);
+      }
+
+      const voteData = await api.getVoteData({
+        token: sessionToken
+      });
+
+      const selection = engine.calculateSelection(voteData);
+
+      if (selection.complete) {
+        return {
+          ok: true,
+          submitted: false,
+          reason: &quot;Exposure target already reached.&quot;,
+          exposure: selection.exposure,
+          targetExposure: selection.targetExposure,
+          selectedCount: 0
+        };
+      }
+
+      const result = await submitter.submitVotes({
+        sessionToken,
+        challengeId: selection.challengeId,
+        tokens: selection.tokens
+      });
+
+      return {
+        ok: result.confirmed === true,
+        submitted: true,
+        confirmed: result.confirmed === true,
+        uncertain: result.uncertain === true,
+        httpStatus: result.httpStatus ?? null,
+        message: result.message,
+        selectedCount: selection.tokens.length,
+        needed: selection.needed,
+        enoughPhotos: selection.enoughPhotos,
+        exposureBefore: selection.exposure,
+        estimatedExposure: selection.estimatedExposure ?? null,
+        audit: selection.audit ?? null
+      };
+    } finally {
+      running = false;
+    }
+  }
+
+  window.GRGBookmarkletVoteController = Object.freeze({
+    voteOnce
+  });
+})();
+;(function () {
+  &quot;use strict&quot;;
+
+  const HOST_ID = &quot;grg-bookmarklet-host&quot;;
+  const KOFI_URL = &quot;https://ko-fi.com/grgautovoter&quot;;
+
+  function mount() {
+    const controller = window.GRGBookmarkletVoteController;
+
+    if (!controller) {
+      throw new Error(&quot;GRG AutoVoter controller is not loaded.&quot;);
+    }
+
+    const existing = document.getElementById(HOST_ID);
+
+    if (existing) {
+      return;
+    }
+
+    const host = document.createElement(&quot;div&quot;);
+    host.id = HOST_ID;
+
+    Object.assign(host.style, {
+      position: &quot;fixed&quot;,
+      top: &quot;18px&quot;,
+      right: &quot;18px&quot;,
+      zIndex: &quot;2147483647&quot;
+    });
+
+    document.documentElement.appendChild(host);
+
+    const shadow = host.attachShadow({ mode: &quot;closed&quot; });
+
+    shadow.innerHTML = `
+      &lt;style>
+        :host {
+          all: initial;
+        }
+
+        * {
+          box-sizing: border-box;
+        }
+
+        .panel {
+          width: 250px;
+          padding: 9px;
+          color: #f5f5f5;
+          background: #101010;
+          border: 1px solid #383838;
+          border-radius: 13px;
+          box-shadow: 0 12px 40px rgba(0,0,0,.45);
+          font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 9px;
+        }
+
+        .brand {
+          font-size: 13px;
+          font-weight: 800;
+          letter-spacing: .7px;
+        }
+
+        .brand span {
+          color: #d6ad45;
+        }
+
+        button {
+          font: inherit;
+          cursor: pointer;
+          border: 0;
+        }
+
+        .close {
+          width: 25px;
+          height: 25px;
+          color: #bbb;
+          background: #252525;
+          border-radius: 9px;
+          font-size: 18px;
+        }
+
+        .status {
+          min-height: 0;
+          margin-bottom: 9px;
+          padding: 8px;
+          color: #c9c9c9;
+          background: #1b1b1b;
+          border-radius: 10px;
+          font-size: 11px;
+          line-height: 1.4;
+          overflow-wrap: anywhere;
+        }
+
+        .actions {
+          display: flex;
+          gap: 6px;
+          align-items: stretch;
+        }
+
+        .vote {
+          flex: 1;
+          min-width: 0;
+          width: auto;
+          padding: 10px;
+          color: #111;
+          background: #d6ad45;
+          border-radius: 11px;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 1px;
+        }
+
+        .vote:disabled {
+          opacity: .55;
+          cursor: default;
+        }
+
+        .support {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          flex: 1;
+          min-width: 0;
+          margin-top: 0;
+          padding: 9px;
+          color: #ffffff;
+          background: #e53935;
+          border: 1px solid #ff625e;
+          border-radius: 10px;
+          text-align: center;
+          text-decoration: none;
+          font-size: 11px;
+          font-weight: 800;
+          transition: background .18s ease, transform .18s ease;
+        }
+
+        .support:hover {
+          background: #c62828;
+          transform: translateY(-1px);
+        }
+
+        .support .coffee-icon {
+          font-size: 19px;
+          line-height: 1;
+        }
+
+        .footer {
+          margin-top: 9px;
+          color: #777;
+          font-size: 9px;
+          text-align: center;
+        }
+      &lt;/style>
+
+      &lt;section class=&quot;panel&quot;>
+        &lt;header class=&quot;header&quot;>
+          &lt;div class=&quot;brand&quot;>GRG &lt;span>AUTOVOTER&lt;/span>&lt;/div>
+          &lt;button class=&quot;close&quot; type=&quot;button&quot; aria-label=&quot;Close&quot;>×&lt;/button>
+        &lt;/header>
+
+        &lt;div class=&quot;status&quot; role=&quot;status&quot; aria-live=&quot;polite&quot;>
+          Ready. Press VOTE when you are ready.
+        &lt;/div>
+
+        &lt;div class=&quot;actions&quot;>
+          &lt;button class=&quot;vote&quot; type=&quot;button&quot;>VOTE&lt;/button>
+
+          &lt;a class=&quot;support&quot;
+             href=&quot;${KOFI_URL}&quot;
+             target=&quot;_blank&quot;
+             rel=&quot;noopener noreferrer&quot;>
+            &lt;span class=&quot;coffee-icon&quot;>☕&lt;/span>&lt;span>BUY ME A COFFEE&lt;/span>
+          &lt;/a>
+        &lt;/div>
+
+        &lt;div class=&quot;footer&quot;>Independent GRG project&lt;/div>
+      &lt;/section>
+    `;
+
+    const status = shadow.querySelector(&quot;.status&quot;);
+    const closeButton = shadow.querySelector(&quot;.close&quot;);
+    const voteButton = shadow.querySelector(&quot;.vote&quot;);
+
+    closeButton.addEventListener(&quot;click&quot;, () => host.remove());
+
+    voteButton.addEventListener(&quot;click&quot;, async () => {
+      if (voteButton.disabled) return;
+
+      voteButton.disabled = true;
+      voteButton.textContent = &quot;VOTING...&quot;;
+      voteButton.style.cursor = &quot;wait&quot;;
+      status.textContent =
+        &quot;Checking challenge and preparing photo selection...&quot;;
+
+      try {
+        const result = await controller.voteOnce();
+
+        if (!result.submitted) {
+          status.textContent =
+            `No votes needed. Exposure: ${result.exposure}% / ${result.targetExposure}%.`;
+          return;
+        }
+
+        if (result.confirmed &amp;&amp; result.enoughPhotos === false) {
+          status.textContent =
+            `GuruShots confirmed ${result.selectedCount} votes, ` +
+            `but available photos or vote capacity may be insufficient ` +
+            `to reach 100%. Estimated exposure: ${result.estimatedExposure ?? &quot;unavailable&quot;}%.`;
+        } else if (result.confirmed) {
+          status.textContent =
+            `GuruShots confirmed ${result.selectedCount} votes. ` +
+            `Estimated exposure: ${result.estimatedExposure ?? &quot;unavailable&quot;}%.`;
+        } else {
+          status.textContent =
+            result.message ||
+            &quot;Votes were not confirmed. No automatic retry will be attempted.&quot;;
+        }
+      } catch (error) {
+        status.textContent =
+          error?.message || &quot;An unexpected error occurred.&quot;;
+      } finally {
+        voteButton.disabled = true;
+        voteButton.textContent = &quot;FINISHED&quot;;
+        voteButton.style.cursor = &quot;default&quot;;
+      }
+    });
+  }
+
+  window.GRGBookmarkletUI = Object.freeze({ mount });
+})();
+;window.GRGBookmarkletUI.mount();
+})();" draggable="true">GRG AUTOVOTER - DRAG TO BOOKMARKS</a>
+      <p class="hint">Drag the gold button above into your browser's bookmarks bar. The bookmark will contain the GRG code; no download or local TXT file is required.</p>
+      <h2>How to use</h2>
+      <ol>
+        <li>Sign in to GuruShots and open a challenge's voting modal.</li>
+        <li>Click the saved <strong>GRG AUTOVOTER</strong> bookmark.</li>
+        <li>When the GRG panel appears, press <strong>VOTE</strong> to start one manual voting operation.</li>
+      </ol>
+      <div class="note"><strong>Important:</strong> Opening the bookmarklet only displays the panel. It does not vote automatically. There is no background automation, polling, or automatic retry. If the result is uncertain, check GuruShots manually.</div>
+      <div class="links">
+        <a href="https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG">Source code</a>
+        <a href="https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG/releases/latest">Latest release</a>
+        <a href="https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG/blob/main/dist/grg-one-click-bookmarklet.txt">TXT fallback</a>
+      </div>
+    </section>
+    <footer>Chrome is the tested browser. Safari is a target, but compatibility has not been independently verified.<br>This is an independent, unofficial project and is not affiliated with, endorsed by, sponsored by, or officially connected to GuruShots or its owners. GuruShots names and trademarks belong to their respective owners.</footer>
+  </main>
+</body>
+</html>
