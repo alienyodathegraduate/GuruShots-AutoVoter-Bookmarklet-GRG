@@ -1,4 +1,4 @@
-# GuruShots AutoVoter Bookmarklet GRG
+# GuruShots Auto Voter GRG
 
 A compact, manually operated bookmarklet for one-shot voting on GuruShots.
 
@@ -6,9 +6,9 @@ This is a bookmarklet, not a browser extension. Opening the bookmarklet displays
 
 ## Install the bookmarklet
 
-**[Open the GRG AutoVoter installation page](https://alienyodathegraduate.github.io/GuruShots-AutoVoter-Bookmarklet-GRG/)**
+**[Open the GuruShots Auto Voter GRG installation page](https://alienyodathegraduate.github.io/GuruShots-AutoVoter-Bookmarklet-GRG/)**
 
-On the page, drag the gold **GRG AUTOVOTER** button into your browser's bookmarks bar. The bookmark contains the code, so you do not need to download or store a TXT file on your computer.
+On the page, drag the gold **GURUSHOTS AUTO VOTER GRG** button into your browser's bookmarks bar. The bookmark contains the code, so you do not need to download or store a TXT file on your computer.
 
 If drag-and-drop is unavailable, use the [TXT installation file](https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG/raw/refs/heads/main/dist/grg-one-click-bookmarklet.txt) and follow the manual bookmark instructions below.
 
@@ -25,11 +25,11 @@ If drag-and-drop is unavailable, use the [TXT installation file](https://github.
 
 ## Manual installation (Chrome)
 
-1. Open the [GRG AutoVoter installation page](https://alienyodathegraduate.github.io/GuruShots-AutoVoter-Bookmarklet-GRG/).
+1. Open the [GuruShots Auto Voter GRG installation page](https://alienyodathegraduate.github.io/GuruShots-AutoVoter-Bookmarklet-GRG/).
 2. If you cannot drag the gold button into the bookmarks bar, download and open the [TXT bookmarklet file](https://github.com/alienyodathegraduate/GuruShots-AutoVoter-Bookmarklet-GRG/raw/refs/heads/main/dist/grg-one-click-bookmarklet.txt).
 3. Copy the complete code, including the `javascript:` prefix.
 4. Open Chrome's bookmark manager at `chrome://bookmarks/`.
-5. Create a bookmark named **GRG AutoVoter**.
+5. Create a bookmark named **GuruShots Auto Voter GRG**.
 6. Edit the bookmark and paste the copied code into its **URL** field.
 7. Save the bookmark.
 
@@ -39,7 +39,7 @@ Do not paste the code into the normal address bar as an installation method. Sav
 
 1. Open a GuruShots challenge.
 2. Open the challenge's voting modal.
-3. Click the **GRG AutoVoter** bookmark.
+3. Click the **GuruShots Auto Voter GRG** bookmark.
 4. When the compact panel appears, press **VOTE**.
 5. Wait for the result message.
 
